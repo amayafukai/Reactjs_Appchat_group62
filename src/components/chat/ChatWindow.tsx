@@ -99,8 +99,8 @@ export const ChatWindow: FC<ChatWindowProps> = ({
       </div>
 
       <MessageInput
-        disabled={!activeChatUser}
-        onSendMessage={(text) => onSendMessage(activeChatUser, text)}
+          disabled={!activeChatUser}
+          onSend={(text) => onSendMessage(activeChatUser, text)}
       />
     </div>
   );
