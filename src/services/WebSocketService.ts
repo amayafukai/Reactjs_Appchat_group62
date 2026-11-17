@@ -14,12 +14,17 @@ export const EVENTS = {
     CREATE_ROOM: 'CREATE_ROOM',
     JOIN_ROOM: 'JOIN_ROOM',
     OUT_ROOM: 'OUT_ROOM',
-    GET_PEOPLE_CHAT_MES: 'GET_PEOPLE_CHAT_MES',
-    GET_ROOM_CHAT_MES: 'GET_ROOM_CHAT_MES',
+    CHAT_PEOPLE_GET_MES: 'CHAT_PEOPLE_GET_MES',
     SEND_CHAT: 'SEND_CHAT',
-    CHECK_USER_ONLINE: 'CHECK_USER_ONLINE',
-    CHECK_USER_EXIST: 'CHECK_USER_EXIST',
+    CHAT_CHECK_USER_ONLINE: 'CHAT_CHECK_USER_ONLINE',
+    CHAT_CHECK_USER_EXIST: 'CHAT_CHECK_USER_EXIST',
 } as const;
+
+const REQUEST_EVENT_BY_RESPONSE_EVENT = new Map<string, string>([
+    ['CHECK_USER_ONLINE', EVENTS.CHAT_CHECK_USER_ONLINE],
+    ['CHECK_USER_EXIST', EVENTS.CHAT_CHECK_USER_EXIST],
+    ['GET_ROOM_CHAT_MES', EVENTS.CHAT_PEOPLE_GET_MES],
+]);
 
 export interface CloseInfo { code: number; reason: string; intentional: boolean; }
 type PushListener = (res: WsResponse) => void;
@@ -123,7 +128,7 @@ class WebSocketService {
         if (this.keepaliveTimer !== null) return;
         this.keepaliveTimer = setInterval(() => {
             if (this.ws?.readyState === WebSocket.OPEN && this.keepaliveUser) {
-                this.send(EVENTS.CHECK_USER_ONLINE, { user: this.keepaliveUser }).catch(() => {});
+                this.send(EVENTS.CHAT_CHECK_USER_ONLINE, { user: this.keepaliveUser }).catch(() => {});
             }
         }, KEEPALIVE_INTERVAL);
     }
@@ -152,7 +157,9 @@ class WebSocketService {
             return;
         }
 
-        const queue = this.pending.get(res.event);
+        const requestEvent = REQUEST_EVENT_BY_RESPONSE_EVENT.get(res.event) ?? res.event;
+
+        const queue = this.pending.get(requestEvent);
         if (queue?.length) {
             const item = queue.shift()!;
             clearTimeout(item.timer);
