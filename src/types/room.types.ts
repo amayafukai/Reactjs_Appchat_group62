@@ -34,6 +34,7 @@ export interface RoomDetailResponse {
     name: string;
     user: RoomMember[];
     chatMess: RoomMessage[];
+    own?: string;
 }
 
 export interface CreateRoomPayload {
