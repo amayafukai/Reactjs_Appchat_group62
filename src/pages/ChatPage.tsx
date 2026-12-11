@@ -1,7 +1,12 @@
-import { useCallback, useEffect, useRef, type CSSProperties, type FC } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type FC } from 'react';
 import { Sidebar } from '../components/chat/Sidebar';
 import { ChatWindow } from '../components/chat/ChatWindow';
-import { useAppDispatch } from '../store/hooks';
+import { CreateRoomModal } from '../components/room/CreateRoomModal';
+import { RoomChatWindow } from '../components/room/RoomChatWindow';
+import { RoomInfo } from '../components/room/RoomInfo';
+import { useRoomChat, type RoomEnterKind } from '../hooks/useRoomChat';
+import { useRoomMessages } from '../hooks/useRoomMessages';
+import { useAppDispatch, useAppSelector } from '../store/hooks';
 import {
   addRealtimePeopleMessage,
   setCheckedUser,
@@ -12,6 +17,7 @@ import {
 import type {
   ChatMessage,
   ChatUser,
+  SidebarTab,
   SocketEventName,
   SocketRequest,
   SocketResponse,
@@ -30,23 +36,60 @@ interface CheckUserData {
 export const ChatPage: FC<ChatPageProps> = ({ socket, currentUser }) => {
   const dispatch = useAppDispatch();
 
+  const [activeTab, setActiveTab] = useState<SidebarTab>('people');
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+
+  const activeRoomName = useAppSelector((s) => s.room.activeRoomName);
+  const isRoomSubmitting = useAppSelector((s) => s.room.isSubmitting);
+  const roomError = useAppSelector((s) => s.room.error);
+
+  const { loadRoomHistory, sendRoomMessage } = useRoomMessages(socket, currentUser);
+
+  const handleRoomEntered = useCallback(
+      (roomName: string, via: RoomEnterKind) => {
+        setIsCreateModalOpen(false);
+        setActiveTab('room');
+        // Phòng vừa tạo chưa có tin nhắn; phòng vừa tham gia thì tải lịch sử
+        if (via === 'join') loadRoomHistory(roomName, 1);
+      },
+      [loadRoomHistory]
+  );
+
+  const { createRoom, joinRoom, leaveRoom, clearError } = useRoomChat(
+      socket,
+      currentUser,
+      handleRoomEntered
+  );
+
+  const handleOpenCreateModal = () => {
+    clearError();
+    setIsCreateModalOpen(true);
+  };
+
+  const handleCloseCreateModal = useCallback(() => {
+    setIsCreateModalOpen(false);
+    clearError();
+  }, [clearError]);
+
+  const handleSelectRoom = (roomName: string) => loadRoomHistory(roomName, 1);
+
   const pendingHistoryRef = useRef<{ partner: string; page: number } | null>(null);
   const pendingCheckRef = useRef<string | null>(null);
 
   const sendSocketEvent = useCallback(
-    <T,>(event: SocketEventName, data?: T) => {
-      if (!socket || socket.readyState !== WebSocket.OPEN) {
-        console.warn('Socket chưa sẵn sàng để gửi event:', event);
-        return false;
-      }
-      const payload: SocketRequest<T> = {
-        action: 'onchat',
-        data: data !== undefined ? { event, data } : { event },
-      };
-      socket.send(JSON.stringify(payload));
-      return true;
-    },
-    [socket]
+      <T,>(event: SocketEventName, data?: T) => {
+        if (!socket || socket.readyState !== WebSocket.OPEN) {
+          console.warn('Socket chưa sẵn sàng để gửi event:', event);
+          return false;
+        }
+        const payload: SocketRequest<T> = {
+          action: 'onchat',
+          data: data !== undefined ? { event, data } : { event },
+        };
+        socket.send(JSON.stringify(payload));
+        return true;
+      },
+      [socket]
   );
 
   useEffect(() => {
@@ -74,11 +117,11 @@ export const ChatPage: FC<ChatPageProps> = ({ socket, currentUser }) => {
             pendingHistoryRef.current = null;
             if (ok && Array.isArray(response.data) && pending) {
               dispatch(
-                setPeopleMessages({
-                  partner: pending.partner,
-                  messages: response.data as ChatMessage[],
-                  page: pending.page,
-                })
+                  setPeopleMessages({
+                    partner: pending.partner,
+                    messages: response.data as ChatMessage[],
+                    page: pending.page,
+                  })
               );
             } else {
               dispatch(setLoadingHistory(false));
@@ -103,11 +146,11 @@ export const ChatPage: FC<ChatPageProps> = ({ socket, currentUser }) => {
             const d = (response.data ?? {}) as CheckUserData;
             const exists = ok && Boolean(d.status);
             dispatch(
-              setCheckedUser({
-                username,
-                exists,
-                isOnline: exists && Boolean(d.online),
-              })
+                setCheckedUser({
+                  username,
+                  exists,
+                  isOnline: exists && Boolean(d.online),
+                })
             );
             break;
           }
@@ -136,22 +179,22 @@ export const ChatPage: FC<ChatPageProps> = ({ socket, currentUser }) => {
   const handleSelectUser = (username: string) => requestHistory(username, 1);
 
   const handleLoadMoreHistory = (partner: string, nextPage: number) =>
-    requestHistory(partner, nextPage);
+      requestHistory(partner, nextPage);
 
   const handleSendMessage = (to: string, text: string) => {
     const sent = sendSocketEvent('SEND_CHAT', { type: 'people', to, mes: text });
     if (!sent) return;
     dispatch(
-      addRealtimePeopleMessage({
-        message: {
-          name: currentUser,
-          to,
-          mes: text,
-          type: 'people',
-          createAt: new Date().toLocaleString('vi-VN'),
-        },
-        currentUser,
-      })
+        addRealtimePeopleMessage({
+          message: {
+            name: currentUser,
+            to,
+            mes: text,
+            type: 'people',
+            createAt: new Date().toLocaleString('vi-VN'),
+          },
+          currentUser,
+        })
     );
   };
 
@@ -161,14 +204,52 @@ export const ChatPage: FC<ChatPageProps> = ({ socket, currentUser }) => {
   };
 
   return (
-    <div style={styles.pageContainer}>
-      <Sidebar onSelectUser={handleSelectUser} onCheckUser={handleCheckUser} />
-      <ChatWindow
-        currentUser={currentUser}
-        onSendMessage={handleSendMessage}
-        onLoadMoreHistory={handleLoadMoreHistory}
-      />
-    </div>
+      <div style={styles.pageContainer}>
+        <Sidebar
+            activeTab={activeTab}
+            onChangeTab={setActiveTab}
+            onSelectUser={handleSelectUser}
+            onCheckUser={handleCheckUser}
+            onSelectRoom={handleSelectRoom}
+            onOpenCreateRoomModal={handleOpenCreateModal}
+        />
+
+        {activeTab === 'people' ? (
+            <ChatWindow
+                currentUser={currentUser}
+                onSendMessage={handleSendMessage}
+                onLoadMoreHistory={handleLoadMoreHistory}
+            />
+        ) : (
+            <>
+              <RoomChatWindow
+                  roomName={activeRoomName}
+                  currentUser={currentUser}
+                  errorMessage={isCreateModalOpen ? null : roomError}
+                  onDismissError={clearError}
+                  onSendMessage={sendRoomMessage}
+                  onLoadMoreHistory={loadRoomHistory}
+              />
+              {activeRoomName && (
+                  <RoomInfo
+                      roomName={activeRoomName}
+                      currentUser={currentUser}
+                      onLeave={leaveRoom}
+                  />
+              )}
+            </>
+        )}
+
+        <CreateRoomModal
+            isOpen={isCreateModalOpen}
+            isSubmitting={isRoomSubmitting}
+            serverError={roomError}
+            onClose={handleCloseCreateModal}
+            onCreate={createRoom}
+            onJoin={joinRoom}
+            onClearError={clearError}
+        />
+      </div>
   );
 };
 
