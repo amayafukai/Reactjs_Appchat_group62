@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { setActiveChatUser, setCheckedUser } from '../../store/slices/chatSlice';
+
 import type { ChatUser, SidebarTab } from '../../types/chat.types';
 import { RoomList } from '../room/RoomList';
 
@@ -14,19 +15,24 @@ interface SidebarProps {
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
-                                                  activeTab,
-                                                  onChangeTab,
-                                                  onSelectUser,
-                                                  onCheckUser,
-                                                  onSelectRoom,
-                                                  onOpenCreateRoomModal,
-                                                }) => {
+  activeTab,
+  onChangeTab,
+  onSelectUser,
+  onCheckUser,
+  onSelectRoom,
+  onOpenCreateRoomModal,
+}) => {
   const dispatch = useDispatch();
   const [searchTerm, setSearchTerm] = useState('');
 
-
   const { userList, activeChatUser, checkedUser } = useSelector(
-      (state: { chat: { userList: ChatUser[]; activeChatUser: string | null; checkedUser: { username: string; exists: boolean; isOnline: boolean } | null } }) => state.chat
+    (state: {
+      chat: {
+        userList: ChatUser[];
+        activeChatUser: string | null;
+        checkedUser: { username: string; exists: boolean; isOnline: boolean } | null;
+      };
+    }) => state.chat
   );
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -44,153 +50,168 @@ export const Sidebar: React.FC<SidebarProps> = ({
     onSelectUser(username);
   };
 
-  const tabBar = (
-      <div style={styles.tabBar}>
-        <button
+  return (
+    <div style={styles.sidebar}>
+      {/* Thanh chuyển đổi Tab: Cá nhân vs Nhóm */}
+      <div style={styles.header}>
+        <div style={styles.tabGroup}>
+          <button
             type="button"
             onClick={() => onChangeTab('people')}
-            style={{ ...styles.tabBtn, ...(activeTab === 'people' ? styles.tabBtnActive : {}) }}
-        >
-          Cá nhân
-        </button>
-        <button
+            style={{
+              ...styles.tabBtn,
+              ...(activeTab === 'people' ? styles.activeTabBtn : {}),
+            }}
+          >
+            Cá nhân
+          </button>
+          <button
             type="button"
             onClick={() => onChangeTab('room')}
-            style={{ ...styles.tabBtn, ...(activeTab === 'room' ? styles.tabBtnActive : {}) }}
-        >
-          Nhóm
-        </button>
+            style={{
+              ...styles.tabBtn,
+              ...(activeTab === 'room' ? styles.activeTabBtn : {}),
+            }}
+          >
+            Nhóm chat
+          </button>
+        </div>
       </div>
-  );
 
-  if (activeTab === 'room') {
-    return (
-        <div style={styles.sidebar}>
-          {tabBar}
-          <RoomList onSelectRoom={onSelectRoom} onOpenCreateModal={onOpenCreateRoomModal} />
-        </div>
-    );
-  }
-
-  return (
-      <div style={styles.sidebar}>
-        {tabBar}
-
-        <div style={styles.header}>
-          <h3 style={{ margin: 0 }}>Tin nhắn cá nhân</h3>
-        </div>
-
-        <form onSubmit={handleSearchSubmit} style={styles.searchBox}>
-          <input
+      {activeTab === 'people' ? (
+        <>
+          {/* Ô tìm kiếm tài khoản cá nhân */}
+          <form onSubmit={handleSearchSubmit} style={styles.searchBox}>
+            <input
               type="text"
               placeholder="Nhập username để tìm..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               style={styles.searchInput}
-          />
-          <button type="submit" style={styles.searchBtn}>
-            Tìm
-          </button>
-        </form>
+            />
+            <button type="submit" style={styles.searchBtn}>
+              Tìm
+            </button>
+          </form>
 
-        {checkedUser && (
+          {/* Kết quả kiểm tra CHECK_USER */}
+          {checkedUser && (
             <div style={styles.checkResultBox}>
               {checkedUser.exists ? (
-                  <div
-                      style={styles.foundUserCard}
-                      onClick={() => {
-                        handleChooseConversation(checkedUser.username);
-                        dispatch(setCheckedUser(null));
-                        setSearchTerm('');
+                <div
+                  style={styles.foundUserCard}
+                  onClick={() => {
+                    handleChooseConversation(checkedUser.username);
+                    dispatch(setCheckedUser(null));
+                    setSearchTerm('');
+                  }}
+                >
+                  <div>
+                    <strong>{checkedUser.username}</strong>
+                    <div
+                      style={{
+                        fontSize: '12px',
+                        color: checkedUser.isOnline ? '#16a34a' : '#6b7280',
                       }}
-                  >
-                    <div>
-                      <strong>{checkedUser.username}</strong>
-                      <div style={{ fontSize: '12px', color: checkedUser.isOnline ? '#16a34a' : '#6b7280' }}>
-                        {checkedUser.isOnline ? '● Đang hoạt động' : '○ Ngoại tuyến'}
-                      </div>
+                    >
+                      {checkedUser.isOnline ? '● Đang hoạt động' : '○ Ngoại tuyến'}
                     </div>
-                    <span style={styles.chatBadge}>Nhắn tin</span>
                   </div>
+                  <span style={styles.chatBadge}>Nhắn tin</span>
+                </div>
               ) : (
-                  <div style={styles.notFoundText}>
-                    Không tìm thấy tài khoản "{checkedUser.username}"
-                  </div>
+                <div style={styles.notFoundText}>
+                  Không tìm thấy tài khoản "{checkedUser.username}"
+                </div>
               )}
             </div>
-        )}
+          )}
 
-        <div style={styles.userList}>
-          {userList.length === 0 ? (
-              <p style={styles.emptyText}>Chưa có cuộc trò chuyện nào. Hãy tìm username ở trên để bắt đầu!</p>
-          ) : (
+          {/* Danh sách cuộc trò chuyện cá nhân */}
+          <div style={styles.userList}>
+            {userList.length === 0 ? (
+              <p style={styles.emptyText}>
+                Chưa có cuộc trò chuyện nào. Hãy tìm username ở trên để bắt đầu!
+              </p>
+            ) : (
               userList.map((user) => {
                 const isSelected = activeChatUser === user.name;
                 return (
-                    <div
-                        key={user.name}
-                        onClick={() => handleChooseConversation(user.name)}
+                  <div
+                    key={user.name}
+                    onClick={() => handleChooseConversation(user.name)}
+                    style={{
+                      ...styles.userItem,
+                      backgroundColor: isSelected ? '#e0f2fe' : 'transparent',
+                    }}
+                  >
+                    <div style={styles.avatar}>
+                      {user.name.charAt(0).toUpperCase()}
+                      <span
                         style={{
-                          ...styles.userItem,
-                          backgroundColor: isSelected ? '#e0f2fe' : 'transparent',
+                          ...styles.statusDot,
+                          backgroundColor: user.isOnline ? '#22c55e' : '#9ca3af',
                         }}
-                    >
-                      <div style={styles.avatar}>
-                        {user.name.charAt(0).toUpperCase()}
-                        <span
-                            style={{
-                              ...styles.statusDot,
-                              backgroundColor: user.isOnline ? '#22c55e' : '#9ca3af',
-                            }}
-                        />
-                      </div>
-                      <div style={styles.userInfo}>
-                        <div style={styles.userName}>{user.name}</div>
-                        <div style={styles.userSub}>
-                          {user.isOnline ? 'Online' : 'Offline'}
-                        </div>
+                      />
+                    </div>
+                    <div style={styles.userInfo}>
+                      <div style={styles.userName}>{user.name}</div>
+                      <div style={styles.userSub}>
+                        {user.isOnline ? 'Online' : 'Offline'}
                       </div>
                     </div>
+                  </div>
                 );
               })
-          )}
-        </div>
-      </div>
+            )}
+          </div>
+        </>
+      ) : (
+        /* Render danh sách phòng chat của Thành viên 3 */
+        <RoomList
+          onSelectRoom={onSelectRoom}
+          onOpenCreateModal={onOpenCreateRoomModal}
+        />
+      )}
+    </div>
   );
 };
 
 const styles: Record<string, React.CSSProperties> = {
   sidebar: {
     width: '300px',
-    flexShrink: 0,
     borderRight: '1px solid #e5e7eb',
     display: 'flex',
     flexDirection: 'column',
     height: '100%',
     backgroundColor: '#ffffff',
   },
-  tabBar: {
-    display: 'flex',
+  header: {
+    padding: '12px',
     borderBottom: '1px solid #e5e7eb',
+  },
+  tabGroup: {
+    display: 'flex',
+    backgroundColor: '#f3f4f6',
+    borderRadius: '8px',
+    padding: '4px',
+    gap: '4px',
   },
   tabBtn: {
     flex: 1,
-    padding: '12px',
+    padding: '8px 12px',
     border: 'none',
-    borderBottom: '2px solid transparent',
+    borderRadius: '6px',
     backgroundColor: 'transparent',
-    cursor: 'pointer',
-    fontSize: '14px',
-    color: '#6b7280',
-  },
-  tabBtnActive: {
-    color: '#2563eb',
-    borderBottom: '2px solid #2563eb',
+    color: '#4b5563',
     fontWeight: 600,
+    fontSize: '14px',
+    cursor: 'pointer',
   },
-  header: {
-    padding: '16px',
-    borderBottom: '1px solid #e5e7eb',
+  activeTabBtn: {
+    backgroundColor: '#ffffff',
+    color: '#2563eb',
+    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.08)',
   },
   searchBox: {
     display: 'flex',
