@@ -1,56 +1,30 @@
-import React, { useState } from 'react';
-import { Sidebar } from '../components/chat/Sidebar';
-import { ChatWindow } from '../components/chat/ChatWindow';
-import { usePeopleChat } from '../hooks/usePeopleChat';
-import { usePeopleMessages } from '../hooks/usePeopleMessages';
-import type { SidebarTab } from '../types/chat.types';
+import { useAppDispatch, useAppSelector } from '../store/store';
+import { logout, restoreSession } from '../features/auth/authSlice';
 
-interface ChatPageProps {
-  socket: WebSocket | null;
-  currentUser: string;
+export default function ChatPage() {
+    const dispatch = useAppDispatch();
+    const { user, link } = useAppSelector((s) => s.auth);
+
+    return (
+        <div style={{ padding: 20 }}>
+            {link !== 'up' && (
+                <p style={{ background: '#7f1d1d', color: '#fff', padding: 8 }}>
+                    {link === 'reconnecting'
+                        ? 'Mất kết nối — đang tự kết nối lại…'
+                        : 'Chưa kết nối server.'}
+                    {link === 'down' && (
+                        <button onClick={() => dispatch(restoreSession())} style={{ marginLeft: 8 }}>
+                            Thử lại
+                        </button>
+                    )}
+                </p>
+            )}
+
+            <p>
+                Xin chào <b>{user}</b> — kết nối: {link}
+            </p>
+
+            <button onClick={() => dispatch(logout())}>Đăng xuất</button>
+        </div>
+    );
 }
-
-export const ChatPage: React.FC<ChatPageProps> = ({ socket, currentUser }) => {
-  const [activeTab, setActiveTab] = useState<SidebarTab>('people');
-
-  // Sử dụng 2 custom hooks vừa tách
-  const { checkUserStatus } = usePeopleChat(socket);
-  const { loadPeopleHistory, sendPeopleMessage } = usePeopleMessages(socket, currentUser);
-
-  const handleSelectUser = (username: string) => {
-    loadPeopleHistory(username, 1);
-    checkUserStatus(username);
-  };
-
-  return (
-    <div style={styles.pageContainer}>
-      <Sidebar
-        activeTab={activeTab}
-        onChangeTab={setActiveTab}
-        onSelectUser={handleSelectUser}
-        onCheckUser={checkUserStatus}
-        onSelectRoom={() => {
-          // Thành viên 3 nối hàm chọn phòng ở đây
-        }}
-        onOpenCreateRoomModal={() => {
-          // Thành viên 3 nối modal tạo phòng ở đây
-        }}
-      />
-      <ChatWindow
-        currentUser={currentUser}
-        onSendMessage={sendPeopleMessage}
-        onLoadMoreHistory={loadPeopleHistory}
-      />
-    </div>
-  );
-};
-
-const styles: Record<string, React.CSSProperties> = {
-  pageContainer: {
-    display: 'flex',
-    width: '100vw',
-    height: '100vh',
-    overflow: 'hidden',
-    fontFamily: 'system-ui, -apple-system, sans-serif',
-  },
-};
